@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>E-Commerce App</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 10px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+        }
+
+        input {
+            padding: 8px;
+            margin: 5px;
+        }
+
+        button {
+            padding: 8px 12px;
+            margin: 5px;
+            cursor: pointer;
+        }
+
+        .add { background: green; color: white; }
+        .update { background: orange; color: white; }
+        .delete { background: red; color: white; }
+        .search { background: blue; color: white; }
+
+        .product {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🛒 E-Commerce Dashboard</h1>
+
+    <!-- Add / Update -->
+    <div class="card">
+        <h2>Add / Update Product</h2>
+        <input type="hidden" id="pid">
+        <input type="text" id="name" placeholder="Product Name">
+        <input type="number" id="price" placeholder="Price">
+
+        <button class="add" onclick="addProduct()">Add</button>
+        <button class="update" onclick="updateProduct()">Update</button>
+
+        <p id="msg"></p>
+    </div>
+
+    <!-- Search -->
+    <div class="card">
+        <h2>Search</h2>
+        <input type="text" id="search" placeholder="Search product">
+        <button class="search" onclick="searchProducts()">Search</button>
+        <button onclick="loadProducts()">Clear</button>
+    </div>
+
+    <!-- Products -->
+    <div class="card">
+        <h2>Products</h2>
+        <button onclick="loadProducts()">Refresh</button>
+        <div id="productList"></div>
+    </div>
+
+    <!-- Total -->
+    <div class="card">
+        <h2>Total Price</h2>
+        <button onclick="getTotal()">Calculate</button>
+        <p id="total"></p>
+    </div>
+
+</div>
+
+<script>
+    async function addProduct() {
+        const name = document.getElementById("name").value;
+        const price = document.getElementById("price").value;
+
+        const res = await fetch("/products", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ name, price })
+        });
+
+        const data = await res.json();
+        document.getElementById("msg").innerText = data.message;
+
+        clearForm();
+        loadProducts();
+    }
+
+    async function loadProducts() {
+        const res = await fetch("/products");
+        const data = await res.json();
+
+        renderProducts(data);
+    }
+
+    function renderProducts(data) {
+        const list = document.getElementById("productList");
+        list.innerHTML = "";
+
+        data.forEach(p => {
+            const div = document.createElement("div");
+            div.className = "card product";
+
+            div.innerHTML = `
+                <div>
+                    <b>${p.name}</b><br>
+                    ₹${p.price}
+                </div>
+                <div>
+                    <button onclick="editProduct(${p.id}, '${p.name}', ${p.price})">Edit</button>
+                    <button class="delete" onclick="deleteProduct(${p.id})">Delete</button>
+                </div>
+            `;
+
+            list.appendChild(div);
+        });
+    }
+
+    function editProduct(id, name, price) {
+        document.getElementById("pid").value = id;
+        document.getElementById("name").value = name;
+        document.getElementById("price").value = price;
+    }
+
+    async function updateProduct() {
+        const id = document.getElementById("pid").value;
+        const name = document.getElementById("name").value;
+        const price = document.getElementById("price").value;
+
+        if (!id) {
+            alert("Select product to edit");
+            return;
+        }
+
+        const res = await fetch(`/products/${id}`, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ name, price })
+        });
+
+        const data = await res.json();
+        document.getElementById("msg").innerText = data.message;
+
+        clearForm();
+        loadProducts();
+    }
+
+    async function deleteProduct(id) {
+        await fetch(`/products/${id}`, {
+            method: "DELETE"
+        });
+
+        loadProducts();
+    }
+
+    async function searchProducts() {
+        const q = document.getElementById("search").value;
+
+        const res = await fetch(`/products?search=${q}`);
+        const data = await res.json();
+
+        renderProducts(data);
+    }
+
+    async function getTotal() {
+        const res = await fetch("/products/total");
+        const data = await res.json();
+
+        document.getElementById("total").innerText = "Total: ₹" + data.total_price;
+    }
+
+    function clearForm() {
+        document.getElementById("pid").value = "";
+        document.getElementById("name").value = "";
+        document.getElementById("price").value = "";
+    }
+
+    loadProducts();
+</script>
+
+</body>
+</html>
